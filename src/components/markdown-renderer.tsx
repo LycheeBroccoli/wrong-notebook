@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
+import rehypeRaw from 'rehype-raw';
 import 'katex/dist/katex.min.css';
 import { normalizeMathDelimiters, promoteUnreferencedFootnotes } from '@/lib/markdown-utils';
 
@@ -67,7 +68,7 @@ export function MarkdownRenderer({ content, className = '', highlightBold = fals
         <div className={`markdown-content overflow-x-auto min-w-0 ${className}`}>
             <ReactMarkdown
                 remarkPlugins={[remarkMath, remarkGfm]}
-                rehypePlugins={[[rehypeKatex, {
+                rehypePlugins={[rehypeRaw, [rehypeKatex, {
                     // 注册 KaTeX 不原生支持的 amsthm 证毕符号命令
                     // \qed → \blacksquare（■），与 amsthm 默认行为一致
                     macros: {
