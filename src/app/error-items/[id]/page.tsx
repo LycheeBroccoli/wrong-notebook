@@ -806,7 +806,7 @@ export default function ErrorDetailPage() {
                                         </div>
                                     </div>
                                 ) : (
-                                    <MarkdownRenderer content={item.answerText} className="font-semibold" highlightBold />
+                                    <MarkdownRenderer content={item.answerText || ""} className="font-semibold" highlightBold />
                                 )}
                             </CardContent>
                         </Card>
@@ -849,7 +849,7 @@ export default function ErrorDetailPage() {
                                         </div>
                                     </div>
                                 ) : (
-                                    <MarkdownRenderer content={item.analysis} highlightBold />
+                                    <MarkdownRenderer content={item.analysis || ""} highlightBold />
                                 )}
                             </CardContent>
                         </Card>
