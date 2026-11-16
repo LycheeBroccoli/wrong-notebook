@@ -101,11 +101,21 @@ export default function ErrorDetailPage() {
             }
         } catch (error: any) {
             console.error("AI reanswer failed:", error);
-            const msg = error?.data?.message || error?.message || "";
+            // ApiError.data 可能是对象 {message: "..."}、字符串（JSON 解析失败回退 res.text()），或普通 Error
+            const data: unknown = error?.data;
+            let msg = "";
+            if (typeof data === "string") {
+                msg = data;
+            } else if (data && typeof data === "object") {
+                msg = String((data as { message?: unknown }).message || "");
+            }
+            msg = msg || error?.message || "";
             if (msg.includes("AI_AUTH_ERROR")) {
                 setGenerateAnswerError("AI 认证失败，请检查设置");
             } else if (msg.includes("AI_CONNECTION")) {
                 setGenerateAnswerError("AI 连接失败，请检查网络");
+            } else if (msg.includes("AI_TIMEOUT_ERROR")) {
+                setGenerateAnswerError("AI 生成超时，请稍后重试");
             } else {
                 setGenerateAnswerError("生成失败，请稍后重试");
             }
