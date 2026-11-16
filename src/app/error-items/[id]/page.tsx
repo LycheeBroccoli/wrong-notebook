@@ -70,6 +70,50 @@ export default function ErrorDetailPage() {
     const [isAnalyzingGeogebra, setIsAnalyzingGeogebra] = useState(false);
     const [geogebraError, setGeogebraError] = useState<string | null>(null);
 
+    // AI 生成解析：结果只填进编辑框，由用户人工复核后手动保存
+    const [isGeneratingAnswer, setIsGeneratingAnswer] = useState(false);
+    const [generateAnswerError, setGenerateAnswerError] = useState<string | null>(null);
+
+    const handleGenerateAnswer = async () => {
+        if (!item) return;
+        setIsGeneratingAnswer(true);
+        setGenerateAnswerError(null);
+        try {
+            const result = await apiClient.post<{
+                answerText: string;
+                analysis: string;
+                knowledgePoints?: string[];
+            }>("/api/reanswer", {
+                questionText: item.questionText,
+                language,
+                subject: item.subject?.name || undefined,
+                gradeSemester: item.gradeSemester || undefined,
+            });
+
+            // 填入编辑框进入复核态，不直接写库
+            setAnswerInput(result.answerText || "");
+            setIsEditingAnswer(true);
+            setAnalysisInput(result.analysis || "");
+            setIsEditingAnalysis(true);
+            if (result.knowledgePoints && result.knowledgePoints.length > 0) {
+                setTagsInput(result.knowledgePoints);
+                setIsEditingTags(true);
+            }
+        } catch (error: any) {
+            console.error("AI reanswer failed:", error);
+            const msg = error?.data?.message || error?.message || "";
+            if (msg.includes("AI_AUTH_ERROR")) {
+                setGenerateAnswerError("AI 认证失败，请检查设置");
+            } else if (msg.includes("AI_CONNECTION")) {
+                setGenerateAnswerError("AI 连接失败，请检查网络");
+            } else {
+                setGenerateAnswerError("生成失败，请稍后重试");
+            }
+        } finally {
+            setIsGeneratingAnswer(false);
+        }
+    };
+
     useEffect(() => {
         // Fetch user info for education stage
         apiClient.get<UserProfile>("/api/user")
@@ -772,17 +816,41 @@ export default function ErrorDetailPage() {
                             <CardHeader>
                                 <div className="flex justify-between items-center">
                                     <CardTitle className="text-primary">{t.detail.correctAnswer}</CardTitle>
-                                    {!isEditingAnswer && (
+                                    <div className="flex gap-2">
                                         <Button
-                                            variant="ghost"
+                                            variant="outline"
                                             size="sm"
-                                            onClick={startEditingAnswer}
+                                            onClick={handleGenerateAnswer}
+                                            disabled={isGeneratingAnswer}
+                                            title="用 AI 生成答案与解析，填入编辑框供人工复核，不会直接保存"
                                         >
-                                            <Edit className="h-4 w-4 mr-1" />
-                                            {t.common?.edit || 'Edit'}
+                                            {isGeneratingAnswer ? (
+                                                <>
+                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                    AI 生成中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <RefreshCw className="mr-2 h-4 w-4" />
+                                                    AI 生成解析
+                                                </>
+                                            )}
                                         </Button>
-                                    )}
+                                        {!isEditingAnswer && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={startEditingAnswer}
+                                            >
+                                                <Edit className="h-4 w-4 mr-1" />
+                                                {t.common?.edit || 'Edit'}
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
+                                {generateAnswerError && (
+                                    <p className="text-xs text-red-600">{generateAnswerError}</p>
+                                )}
                             </CardHeader>
                             <CardContent>
                                 {isEditingAnswer ? (
