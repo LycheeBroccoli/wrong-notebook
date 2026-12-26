@@ -55,8 +55,9 @@ dist-scripts
 /blob-report/
 /playwright/.cache/
 
-# Local Database
-*.db
+# Local Database (dev.db is committed for backup; journal/sqlite temps stay ignored)
+# *.db
+!prisma/dev.db
 *.db-journal
 *.sqlite
 *.sqlite-journal
