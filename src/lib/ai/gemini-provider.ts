@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type ThinkingLevel } from "@google/genai";
 import { AIService, ParsedQuestion, DifficultyLevel, AIConfig, ReanswerQuestionResult, GeogebraAnalysisResult } from "./types";
 import { generateAnalyzePrompt, generateSimilarQuestionPrompt, generateGeogebraPrompt } from './prompts';
 import { parseGeogebraResponse } from './geogebra-commands';
@@ -44,8 +44,32 @@ export class GeminiProvider implements AIService {
             provider: 'Gemini',
             model: this.modelName,
             baseUrl: this.baseUrl,
+            thinkingLevel: this.getThinkingLevel(),
             apiKeyPrefix: apiKey.substring(0, 8) + '...'
         }, 'AI Provider initialized');
+    }
+
+    // 思考强度：Gemini Helium / Gemini 4 Hydrogen 支持 xhigh，一律用 xhigh；
+    // 其余模型（3.8 Flash、3.6 Flash、3 Flash、3.5/3.1 Flash Lite、Gemma 4 等）
+    // 默认等级偏低（minimal/medium），统一显式设为 high。
+    // 不用 thinkingBudget：Gemini 4 / Gemma 4 上已废弃，会报 400。
+    private getThinkingLevel(): 'high' | 'xhigh' {
+        const model = this.modelName.toLowerCase();
+        if (model === 'gemini-helium' || model === 'gemini-4-hydrogen') {
+            return 'xhigh';
+        }
+        return 'high';
+    }
+
+    // 所有 generateContent 调用共用的生成配置。
+    // maxOutputTokens 给足：thinking 消耗的 token 也占输出预算，设太小会被截断。
+    private getGenerateConfig() {
+        return {
+            thinkingConfig: {
+                thinkingLevel: this.getThinkingLevel() as unknown as ThinkingLevel,
+            },
+            maxOutputTokens: 32768,
+        };
     }
 
     private async retryOperation<T>(operation: () => Promise<T>, maxRetries: number = 5): Promise<T> {
@@ -231,7 +255,8 @@ export class GeminiProvider implements AIService {
                             mimeType: mimeType
                         }
                     }
-                ]
+                ],
+                config: this.getGenerateConfig()
             }));
 
             logger.box('📦 Full API Response Metadata', {
@@ -278,7 +303,8 @@ export class GeminiProvider implements AIService {
         try {
             const response = await this.retryOperation(() => this.ai.models.generateContent({
                 model: this.modelName,
-                contents: prompt
+                contents: prompt,
+                config: this.getGenerateConfig()
             }));
 
             const text = response.text || '';
@@ -331,7 +357,8 @@ export class GeminiProvider implements AIService {
 
             const response = await this.retryOperation(() => this.ai.models.generateContent({
                 model: this.modelName,
-                contents
+                contents,
+                config: this.getGenerateConfig()
             }));
 
             const text = response.text || '';
@@ -375,7 +402,8 @@ export class GeminiProvider implements AIService {
         try {
             const response = await this.retryOperation(() => this.ai.models.generateContent({
                 model: this.modelName,
-                contents: prompt
+                contents: prompt,
+                config: this.getGenerateConfig()
             }));
 
             const text = response.text || '';

@@ -632,6 +632,8 @@ export function SettingsDialog() {
                 return;
             }
 
+            // 测试走完整的图片分析链路：xhigh 思考强度单次调用可达 30~90s，
+            // 且 provider 内部会按退避重试；默认 60s 会先于重试预算触发 408，故用与正式分析一致的超时。
             const response = await apiClient.post<{
                 success: boolean;
                 textSupport: boolean;
@@ -639,7 +641,7 @@ export function SettingsDialog() {
                 textError?: string;
                 visionError?: string;
                 modelInfo?: string;
-            }>('/api/ai/test', requestBody);
+            }>('/api/ai/test', requestBody, { timeout: config.timeouts?.analyze || 180000 });
 
             setTestResult(response);
         } catch (error) {

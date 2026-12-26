@@ -201,6 +201,39 @@ describe('Gemini Provider 重新解题错因同步', () => {
     });
 });
 
+describe('Gemini Provider 思考强度', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('Gemini Helium 和 Gemini 4 Hydrogen 应该使用 xhigh', async () => {
+        mockGenerateContent.mockResolvedValue({
+            text: '<question_text>1+1</question_text><answer_text>2</answer_text><analysis>a</analysis>',
+        });
+
+        for (const model of ['gemini-helium', 'gemini-4-hydrogen']) {
+            const provider = new GeminiProvider({ apiKey: 'test-key', model });
+            await provider.generateSimilarQuestion('1+1=?', ['算术']);
+            const lastCall = mockGenerateContent.mock.calls.at(-1)?.[0];
+            expect(lastCall.config.thinkingConfig.thinkingLevel).toBe('xhigh');
+            expect(lastCall.config.maxOutputTokens).toBe(32768);
+        }
+    });
+
+    it('其余模型默认思考强度为 high', async () => {
+        mockGenerateContent.mockResolvedValue({
+            text: '<question_text>1+1</question_text><answer_text>2</answer_text><analysis>a</analysis>',
+        });
+
+        for (const model of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemma-4-31b-it', 'gemini-3.1-flash-lite']) {
+            const provider = new GeminiProvider({ apiKey: 'test-key', model });
+            await provider.generateSimilarQuestion('1+1=?', ['算术']);
+            const lastCall = mockGenerateContent.mock.calls.at(-1)?.[0];
+            expect(lastCall.config.thinkingConfig.thinkingLevel).toBe('high');
+        }
+    });
+});
+
 describe('Gemini Provider 错误处理', () => {
     let provider: GeminiProvider;
 
